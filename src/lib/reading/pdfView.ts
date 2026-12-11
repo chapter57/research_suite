@@ -12,12 +12,30 @@ type PDFDocumentProxy = import("pdfjs-dist").PDFDocumentProxy;
 type PageViewport = import("pdfjs-dist").PageViewport;
 type RenderTask = import("pdfjs-dist").RenderTask;
 
+// Newer browsers get pdf.js's modern build. Older ones, which lack the global
+// Iterator it uses (Chrome before 122, Safari before 18.4), get its "legacy" build.
 let pdfjsPromise: Promise<PdfJs> | null = null;
 function loadPdfJs(): Promise<PdfJs> {
-  pdfjsPromise ??= import("pdfjs-dist").then((pdfjs) => {
+  pdfjsPromise ??= (async () => {
+    if (typeof (globalThis as { Iterator?: unknown }).Iterator === "undefined") {
+      await import("./polyfills");
+      const pdfjs = (await import("pdfjs-dist/legacy/build/pdf.mjs")) as unknown as PdfJs;
+      // The worker needs the same stand-in, so it starts with it and then loads
+      // pdf.js's legacy worker.
+      const legacy = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url);
+      const legacyHref = new URL(legacy, location.href).href;
+      // Static imports run in order before the worker takes any messages, so
+      // the stand-in is in place first and pdf.js hears its first message.
+      const js = (code: string) => URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      const fill = js("if (!Promise.withResolvers) Promise.withResolvers = function () { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };");
+      const boot = js(`import ${JSON.stringify(fill)};\nimport ${JSON.stringify(legacyHref)};`);
+      pdfjs.GlobalWorkerOptions.workerPort = new Worker(boot, { type: "module" });
+      return pdfjs;
+    }
+    const pdfjs = await import("pdfjs-dist");
     pdfjs.GlobalWorkerOptions.workerPort = new Worker(new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url), { type: "module" });
     return pdfjs;
-  });
+  })();
   return pdfjsPromise;
 }
 
