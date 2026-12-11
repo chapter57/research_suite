@@ -7,6 +7,7 @@ import { catalogTitle, plural } from "@/lib/coach/kits";
 import { myKits, plugKit, type KitRow } from "@/lib/kitsClient";
 import KitPreviewModal from "./KitPreview";
 import MoodlePanel from "./MoodlePanel";
+import ClassReadings from "./ClassReadings";
 import { sb, useSession } from "@/lib/cloud";
 import SiteHeader from "./SiteHeader";
 
@@ -151,6 +152,8 @@ export default function ClassPage({ classId }: { classId: string }) {
             In Moodle, add the link with the <b>URL</b> activity, or paste the text into an announcement.
           </p>
         </section>
+
+        <ClassReadings classId={classId} />
 
         <MoodlePanel classId={classId} />
 

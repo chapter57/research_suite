@@ -320,7 +320,7 @@ function WriterInner({
   return (
     <>
       <div className="topbar">
-        <Link href="/" className="brand">Research Suite</Link>
+        <Link href="/" className="brand">Research Suite</Link> <span className="app-name">Folio</span>
         <input className="title-input" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={(e) => saveTitle(e.target.value)} aria-label="Project title" />
         <span className="rec" title="Your writing process is being recorded for your replay">
           <span className="dot" /> Recording

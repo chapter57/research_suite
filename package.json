@@ -1,6 +1,6 @@
 {
   "name": "research-suite",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "A writing studio for student research projects: process recording, reflective replay, and a toggleable AI writing coach that assists without ghostwriting.",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/*.test.ts src/lib/coach/*.test.ts src/lib/lti/*.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/*.test.ts src/lib/coach/*.test.ts src/lib/lti/*.test.ts src/lib/reading/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
@@ -24,6 +24,7 @@
     "jose": "^6.2.15",
     "mediabunny": "^1.65.2",
     "next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
     "pdfmake": "^0.3.15",
     "react": "19.3.1",
     "react-dom": "19.3.1"

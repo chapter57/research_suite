@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { joinClass, leaveClass, myClasses, type MyClass } from "@/lib/classes";
 import type { Account } from "@/lib/cloud";
@@ -41,6 +42,7 @@ export default function StudentClasses({ account }: { account: Account }) {
             <b>{c.name}</b>
             <span className="small muted">joined {new Date(c.joined_at).toLocaleDateString()}</span>
             <span className="spacer" />
+            <Link href={`/notes/${c.class_id}`}><button>Readings &amp; notes</button></Link>
             <button
               className="ghost small"
               disabled={busy}

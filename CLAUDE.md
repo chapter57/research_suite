@@ -29,3 +29,11 @@
   to create placeholder-email accounts for Moodle students (never matched by email), enroll them, and sign
   them in via a one-time magic link redeemed server-side. Teachers link their Moodle identity once by signing
   in; only the class owner can. `/api/lti/jwks` publishes no key yet (no grade services).
+- Marginalia, the suite's reader (`supabase/readings.sql`, `src/lib/readings.ts`, `src/lib/reading/`,
+  `src/components/Reader.tsx`, `NotesBook.tsx`, `ClassReadings.tsx`; routes `/read/[classId]/[readingId]` and
+  `/notes/[classId]`): a class's teacher uploads PDFs to the private `readings` bucket (`<class_id>/<id>.pdf`);
+  enrolled students read them. A student's notes (`reading_notes`: quote + rects in PDF points, `gist` in their
+  own words, `response`, tags) are theirs to change; the class's teacher can read them, and students are told so
+  on screen. A trigger keeps each note's `class_id` equal to its reading's. The PDF view (`pdfView.ts`) is ported
+  from the desktop Marginalia (github.com/chapter57/marginalia) and uses `pdfjs-dist`.
+- The writing editor is named **Folio** (the suite: Marginalia for reading, Folio for writing, the replay).

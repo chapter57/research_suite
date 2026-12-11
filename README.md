@@ -1,6 +1,7 @@
 # Research Suite
 
-A writing studio for student research projects. It records the writing process, lets students replay it and pin
+A writing studio for student research projects, in three parts: **Marginalia** for reading, **Folio** for
+writing, and the replay. It records the writing process, lets students replay it and pin
 voice or text reflections to key moments, and has an AI writing coach that can be switched on and off. The coach
 helps students think, read, research and revise. It does not write for them.
 
@@ -25,6 +26,8 @@ The first course pack is **ENGL 102: Composition and Critical Reading**, built a
 | AI coach: 5 modes, course-skill focus, on/off toggle, no-copy panel, daily limit | ✅ |
 | Download: MLA paper (Word, PDF), replay video (MP4), project file for Moodle | ✅ |
 | Accounts and cloud saving: sign in, work syncs between computers (Supabase) | ✅ |
+| Marginalia reader: class readings (PDF), highlights in your own words, tags, constellations | ✅ (1.1) |
+| Teachers see students' reading notes | ✅ (1.1) |
 | Instructor dashboard, Moodle (LTI) integration | Planned |
 
 Work is kept in the student's browser (IndexedDB) and, when signed in, synced to their account in the cloud
