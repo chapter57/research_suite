@@ -43,6 +43,7 @@ export default function StudentClasses({ account }: { account: Account }) {
             <span className="small muted">joined {new Date(c.joined_at).toLocaleDateString()}</span>
             <span className="spacer" />
             <Link href={`/notes/${c.class_id}`}><button>Readings &amp; notes</button></Link>
+            <Link href={`/peer/${c.class_id}`}><button>Peer review</button></Link>
             <button
               className="ghost small"
               disabled={busy}

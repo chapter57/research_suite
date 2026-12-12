@@ -4,6 +4,7 @@
 "use client";
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Project, RecEvent, Reflection } from "./types";
+import type { Outline } from "./outline";
 
 interface SuiteDB extends DBSchema {
   projects: { key: string; value: Project };
@@ -11,12 +12,14 @@ interface SuiteDB extends DBSchema {
   reflections: { key: string; value: Reflection; indexes: { byProject: string } };
   /** The document after the first `seq` events, saved now and then so projects open fast. */
   snapshots: { key: [string, number]; value: { projectId: string; seq: number; doc: Record<string, unknown> } };
+  /** The student's outline for a project (kept apart so the editor's saves never overwrite it). */
+  outlines: { key: string; value: Outline };
 }
 
 let dbp: Promise<IDBPDatabase<SuiteDB>> | null = null;
 function db() {
   if (!dbp) {
-    dbp = openDB<SuiteDB>("research-suite", 2, {
+    dbp = openDB<SuiteDB>("research-suite", 3, {
       upgrade(d, oldVersion) {
         if (oldVersion < 1) {
           d.createObjectStore("projects", { keyPath: "id" });
@@ -25,6 +28,7 @@ function db() {
           r.createIndex("byProject", "projectId");
         }
         if (oldVersion < 2) d.createObjectStore("snapshots", { keyPath: ["projectId", "seq"] });
+        if (oldVersion < 3) d.createObjectStore("outlines", { keyPath: "projectId" });
       },
     });
   }
@@ -68,8 +72,9 @@ export async function createProject(title: string, owner?: string, link: { class
 
 export async function deleteProject(id: string) {
   const d = await db();
-  const tx = d.transaction(["projects", "events", "reflections", "snapshots"], "readwrite");
+  const tx = d.transaction(["projects", "events", "reflections", "snapshots", "outlines"], "readwrite");
   await tx.objectStore("projects").delete(id);
+  await tx.objectStore("outlines").delete(id);
   await tx.objectStore("events").delete(IDBKeyRange.bound([id, 0], [id, Infinity]));
   await tx.objectStore("snapshots").delete(IDBKeyRange.bound([id, 0], [id, Infinity]));
   const refs = await tx.objectStore("reflections").index("byProject").getAllKeys(id);
@@ -134,6 +139,14 @@ export async function putReflection(r: Reflection) {
 
 export async function deleteReflection(id: string) {
   await (await db()).delete("reflections", id);
+}
+
+export async function getOutline(projectId: string): Promise<Outline | undefined> {
+  return (await db()).get("outlines", projectId);
+}
+
+export async function putOutline(o: Outline) {
+  await (await db()).put("outlines", o);
 }
 
 // ---------- Export / import (a single portable file) ----------

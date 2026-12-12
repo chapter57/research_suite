@@ -1,6 +1,6 @@
 "use client";
 // A PDF in continuous scroll, drawn with pdf.js, with highlights on top. Ported
-// from Marginalia's reader. It manages its own DOM inside the element it's given;
+// from the desktop Marginalia app's reader. It manages its own DOM inside the element it's given;
 // React components talk to it through its methods and callbacks.
 //
 // Highlights are stored in PDF points and drawn as percentages of the page, so

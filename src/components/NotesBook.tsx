@@ -90,7 +90,7 @@ export default function NotesBook({ classId }: { classId: string }) {
           <Link href={isTeacher ? `/class/${classId}` : "/"} className="small">← {isTeacher ? "Class" : "Home"}</Link>
         </div>
         <div className="row section-head">
-          <h2><span className="app-name">Marginalia</span> {cls ? classDisplayName(cls.name, cls.kit) : ""}</h2>
+          <h2><span className="app-name">Read</span> {cls ? classDisplayName(cls.name, cls.kit) : ""}</h2>
         </div>
         {isTeacher && (
           <div className="row" style={{ marginBottom: 12 }}>

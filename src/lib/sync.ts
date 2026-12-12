@@ -13,11 +13,13 @@ import {
   countEvents,
   deleteProject as deleteLocal,
   getEventsFrom,
+  getOutline,
   getProject,
   getReflections,
   latestSnapshot,
   listProjects,
   newId,
+  putOutline,
   putProject,
   putReflection,
   putSnapshot,
@@ -25,6 +27,7 @@ import {
 } from "./store";
 import { packEvents, unpackEvents } from "./packing";
 import type { Project, RecEvent, Reflection } from "./types";
+import type { Outline } from "./outline";
 
 /**
  * Recording uploads are compressed. Uploaded pieces never cross a multiple of
@@ -115,10 +118,38 @@ async function pushOne(id: string, account: Account) {
     await putReflection({ ...r, synced: true });
   }
 
+  await pushOutline(id).catch((e) => console.warn("Outline not uploaded:", e));
+
   const latest = (await getProject(id)) ?? p;
   const newSynced = events.length ? start + events.length : synced;
   const compactedThrough = await compact(id, p.compactedThrough ?? 0, newSynced - 1);
   await putProject({ ...latest, owner: account.id, syncedThrough: newSynced, snapPushedSeq: snapNew ? snap.seq : p.snapPushedSeq, compactedThrough });
+}
+
+/** The outline lives in its own column (supabase/collaboration.sql). Until that has run, it stays on this computer. */
+const NO_OUTLINE_COLUMN = /outline/i;
+let outlineColumnMissing = false;
+async function pushOutline(id: string) {
+  if (outlineColumnMissing) return;
+  const o = await getOutline(id);
+  if (!o || (o.pushedAt ?? 0) >= o.updatedAt) return;
+  const res = await sb().from("projects").update({ outline: { points: o.points, updatedAt: o.updatedAt } }).eq("id", id);
+  if (res.error) {
+    // The outline is never worth failing a save over: try again with the next upload.
+    if (NO_OUTLINE_COLUMN.test(res.error.message)) outlineColumnMissing = true;
+    else console.warn("Outline not uploaded:", res.error.message);
+    return;
+  }
+  const now = await getOutline(id);
+  if (now && now.updatedAt === o.updatedAt) await putOutline({ ...now, pushedAt: o.updatedAt });
+}
+
+async function pullOutline(c: CloudProject) {
+  const o = c.outline;
+  if (!o || !Array.isArray(o.points)) return;
+  const local = await getOutline(c.id);
+  if (local && local.updatedAt >= o.updatedAt) return;
+  await putOutline({ projectId: c.id, points: o.points, updatedAt: o.updatedAt, pushedAt: o.updatedAt });
 }
 
 /**
@@ -166,6 +197,7 @@ export interface CloudProject {
   snapshot_doc: Record<string, unknown> | null;
   class_id?: string | null;
   kit_id?: string | null;
+  outline?: { points: Outline["points"]; updatedAt: number } | null;
   created_at: string;
   updated_at: string;
 }
@@ -279,6 +311,7 @@ async function pullOne(c: CloudProject, account: Account): Promise<"new" | "upda
     await appendEvents(c.id, 0, events);
     if (c.snapshot_seq != null && c.snapshot_doc && c.snapshot_seq <= events.length) await putSnapshot(c.id, c.snapshot_seq, c.snapshot_doc);
     await downloadReflections(c.id);
+    await pullOutline(c).catch(() => {});
     return "new";
   }
   const total = await countEvents(c.id);
@@ -303,6 +336,7 @@ async function pullOne(c: CloudProject, account: Account): Promise<"new" | "upda
     result = "updated";
   }
   await downloadReflections(c.id);
+  await pullOutline(c).catch(() => {});
   return result;
 }
 

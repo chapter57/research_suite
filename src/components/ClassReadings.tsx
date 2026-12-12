@@ -1,6 +1,6 @@
 "use client";
 // The class page's Readings card: the teacher adds PDFs for students to read and
-// annotate in Marginalia, and opens students' notes.
+// annotate in the reader, and opens students' notes.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { addReading, byline, classNotes, classReadings, removeReading, type Reading } from "@/lib/readings";
@@ -70,7 +70,7 @@ export default function ClassReadings({ classId }: { classId: string }) {
   return (
     <section className="card" style={{ marginTop: 12 }}>
       <div className="row">
-        <h3 style={{ margin: 0 }}>Readings <span className="muted small">in Marginalia</span></h3>
+        <h3 style={{ margin: 0 }}>Readings</h3>
         <span className="spacer" />
         {notes.length > 0 && (
           <Link href={`/notes/${classId}`}>
@@ -80,7 +80,7 @@ export default function ClassReadings({ classId }: { classId: string }) {
         {!adding && <button className="primary" onClick={() => setAdding(true)}>Add a reading</button>}
       </div>
       <p className="small muted">
-        Students read these in Marginalia, highlight passages and put them in their own words. You can see their notes{students ? ` (${students} ${students === 1 ? "student has" : "students have"} started)` : ""}.
+        Students open these under <b>Read</b>, highlight passages and put them in their own words. You can see their notes{students ? ` (${students} ${students === 1 ? "student has" : "students have"} started)` : ""}.
       </p>
 
       {adding && (

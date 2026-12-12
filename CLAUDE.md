@@ -29,11 +29,24 @@
   to create placeholder-email accounts for Moodle students (never matched by email), enroll them, and sign
   them in via a one-time magic link redeemed server-side. Teachers link their Moodle identity once by signing
   in; only the class owner can. `/api/lti/jwks` publishes no key yet (no grade services).
-- Marginalia, the suite's reader (`supabase/readings.sql`, `src/lib/readings.ts`, `src/lib/reading/`,
+- Read, the suite's reader (`supabase/readings.sql`, `src/lib/readings.ts`, `src/lib/reading/`,
   `src/components/Reader.tsx`, `NotesBook.tsx`, `ClassReadings.tsx`; routes `/read/[classId]/[readingId]` and
   `/notes/[classId]`): a class's teacher uploads PDFs to the private `readings` bucket (`<class_id>/<id>.pdf`);
   enrolled students read them. A student's notes (`reading_notes`: quote + rects in PDF points, `gist` in their
   own words, `response`, tags) are theirs to change; the class's teacher can read them, and students are told so
   on screen. A trigger keeps each note's `class_id` equal to its reading's. The PDF view (`pdfView.ts`) is ported
   from the desktop Marginalia (github.com/chapter57/marginalia) and uses `pdfjs-dist`.
-- The writing editor is named **Folio** (the suite: Marginalia for reading, Folio for writing, the replay).
+- Plain names only: the reader is **Read** and the editor **Write** (the founder dropped the Marginalia and Folio
+  names; don't bring back product names students have to remember). The desktop Marginalia app is a separate project.
+- Write's side panels (`SourcesPanel`, `OutlinePanel`, `CheckPanel`, `CoachPanel`): one open at a time. Text the
+  suite inserts (a note, the outline, Works Cited) is recorded as one `steps` event with `ui: "insert"` and `via`,
+  so the replay and stats keep it apart from typing and pasting. Note text carries the `source` mark (schema
+  addition) linking it to the reading note. Citations: `src/lib/reading/cite.ts` (MLA 9). The source check
+  (`src/lib/sourceCheck.ts`) is plain rules, no AI. Outlines live in their own IndexedDB store (`outlines`,
+  DB version 3) and sync to `projects.outline`.
+- Collaboration (`supabase/collaboration.sql`, `src/lib/collab.ts`): `replay_comments` (teacher comments pinned
+  to an event index of a turned-in project), `class_progress` (numbers only, reported by the student's browser
+  for class projects; never text), `peer_drafts` and `peer_notes` (peer review; reviewers see their own notes,
+  the writer and teacher see all). Components: `ClassDashboard`, `PeerShareButton`, `PeerList`, `PeerReview`;
+  routes `/peer/[classId]` and `/peer/[classId]/[draftId]`. Until the SQL is run, these show a setup message or
+  nothing, and writing is unaffected.

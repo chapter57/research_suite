@@ -1,4 +1,4 @@
--- Research Suite: class readings and students' reading notes (the Marginalia reader).
+-- Research Suite: class readings and students' reading notes (the reader).
 -- Run once in Supabase (SQL Editor -> New query -> paste -> Run). Safe to run again.
 -- Needs classes.sql to have been run first.
 --

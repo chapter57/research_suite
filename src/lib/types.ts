@@ -4,13 +4,21 @@
 
 export type StepJSON = Record<string, unknown>;
 
+/** Where text put in with the suite's own buttons came from. */
+export type InsertVia = "note" | "outline" | "workscited";
+
 /** One editor transaction that changed the document. */
 export interface StepsEvent {
   type: "steps";
   t: number; // wall-clock ms
   steps: StepJSON[];
-  /** How the change entered: typed (undefined), pasted, cut, or dragged. */
-  ui?: "paste" | "cut" | "drop";
+  /**
+   * How the change entered: typed (undefined), pasted, cut, dragged, or put in
+   * from the student's own work in the suite (a reading note, their outline or
+   * a Works Cited list), named by `via`.
+   */
+  ui?: "paste" | "cut" | "drop" | "insert";
+  via?: InsertVia;
   /** Characters inserted by this transaction (for paste stats). */
   inserted?: number;
 }

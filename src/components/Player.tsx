@@ -1,6 +1,7 @@
 "use client";
 // Replay & reflect: plays back the writing process and lets the writer pin
-// voice or text reflections to moments in it.
+// voice or text reflections to moments in it. A teacher reviewing turned-in
+// work can pin comments to moments too; the writer sees them in their replay.
 import { EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, EditorView } from "@tiptap/pm/view";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import DownloadMenu from "./DownloadMenu";
 import TurnInButton from "./TurnInButton";
 import { currentAccount, type Account } from "@/lib/cloud";
 import { deleteReflectionFromCloud, pullProject, pushProject } from "@/lib/sync";
+import { addComment, commentsFor, deleteComment, type ReplayComment } from "@/lib/collab";
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 
@@ -26,7 +28,7 @@ function upload(projectId: string) {
 }
 
 export default function Player({ projectId }: { projectId: string }) {
-  const [data, setData] = useState<{ project: Project; events: RecEvent[]; reflections: Reflection[]; snapshots: { seq: number; doc: Record<string, unknown> }[] } | null>(null);
+  const [data, setData] = useState<{ project: Project; events: RecEvent[]; reflections: Reflection[]; snapshots: { seq: number; doc: Record<string, unknown> }[]; account: Account | null } | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     (async () => {
@@ -40,12 +42,15 @@ export default function Player({ projectId }: { projectId: string }) {
       }
       accountRef.current = account;
       const [events, reflections, snapshots] = await Promise.all([getEvents(projectId), getReflections(projectId), getSnapshots(projectId)]);
-      setData({ project, events, reflections, snapshots });
+      setData({ project, events, reflections, snapshots, account });
     })().catch((e) => setError(String(e)));
   }, [projectId]);
   if (error) return <main className="home"><p className="error">{error}</p><Link href="/">Back to projects</Link></main>;
   if (!data) return <main className="home"><p className="muted">Loading recording…</p></main>;
-  return <PlayerInner {...data} />;
+  const { account, ...rest } = data;
+  // The writer sees their teacher's comments on their own replay.
+  const discuss = account && data.project.owner === account.id ? { account, canComment: false } : undefined;
+  return <PlayerInner {...rest} discuss={discuss} />;
 }
 
 function fmtClock(ms: number) {
@@ -59,6 +64,7 @@ export function PlayerInner({
   reflections: initialRefs,
   snapshots,
   review,
+  discuss,
 }: {
   project: Project;
   events: RecEvent[];
@@ -66,6 +72,8 @@ export function PlayerInner({
   snapshots: { seq: number; doc: Record<string, unknown> }[];
   /** Instructor reviewing turned-in work: read-only, loaded from the cloud. */
   review?: { banner: React.ReactNode; backHref: string };
+  /** Teacher comments: shown when set; a teacher reviewing (canComment) can add them. */
+  discuss?: { account: Account; classId?: string; canComment: boolean };
 }) {
   const schema = getDocSchema();
   const engine = useMemo(() => {
@@ -97,6 +105,21 @@ export function PlayerInner({
   const [speed, setSpeed] = useState(4);
   const [pauseAtNotes, setPauseAtNotes] = useState(true);
   const [activeNote, setActiveNote] = useState<string | null>(null);
+
+  // ---- Teacher comments ----
+  const [comments, setComments] = useState<ReplayComment[]>([]);
+  const [commentText, setCommentText] = useState("");
+  const [commentError, setCommentError] = useState("");
+  const [savingComment, setSavingComment] = useState(false);
+  const commentsRef = useRef(comments);
+  commentsRef.current = comments;
+  useEffect(() => {
+    if (!discuss) return;
+    // Quietly show nothing if comments aren't set up in the database yet.
+    commentsFor(project.id)
+      .then((list) => setComments(list.filter((c) => c.at <= events.length)))
+      .catch(() => {});
+  }, [discuss?.account.id, project.id, events.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const posRef = useRef(pos);
   const speedRef = useRef(speed);
@@ -175,6 +198,7 @@ export function PlayerInner({
       let np = Math.min(timeline.total, p + Math.max(0, now - last) * speedRef.current);
       last = now;
       let stopAt: Reflection | null = null;
+      let stopLabel = "Reflection";
       if (pauseRef.current) {
         for (const r of refsRef.current) {
           const at = anchorTime(r.at);
@@ -184,13 +208,21 @@ export function PlayerInner({
             break;
           }
         }
+        for (const c of commentsRef.current) {
+          const at = anchorTime(c.at);
+          if (at > p && at <= np && (!stopAt || at < np)) {
+            stopAt = { id: c.id, projectId: c.project_id, at: c.at, kind: "text", text: c.text, createdAt: 0 };
+            stopLabel = `Comment from ${c.author_name || "your teacher"}`;
+            np = at;
+          }
+        }
       }
       posRef.current = np;
       setPos(np);
       if (stopAt) {
         setPlaying(false);
         setActiveNote(stopAt.id);
-        holdAt(stopAt);
+        holdAt(stopAt, stopLabel);
         return;
       }
       if (np >= timeline.total) {
@@ -207,7 +239,7 @@ export function PlayerInner({
   // ---- Pausing at a reflection ----
   // The note is shown over the paper. Text notes stay up long enough to read,
   // voice notes until they finish; then playback continues by itself.
-  const [hold, setHold] = useState<{ note: Reflection; resumeAt: number | null; voice: boolean } | null>(null);
+  const [hold, setHold] = useState<{ note: Reflection; resumeAt: number | null; voice: boolean; label: string } | null>(null);
   const holdAudio = useRef<HTMLAudioElement | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -218,18 +250,18 @@ export function PlayerInner({
       holdAudio.current = null;
     }
   }
-  function holdAt(r: Reflection) {
+  function holdAt(r: Reflection, label = "Reflection") {
     stopHoldAudio();
     const url = audioUrls.get(r.id);
     if (url) {
       const a = new Audio(url);
       holdAudio.current = a;
       a.onended = () => continuePlaying();
-      setHold({ note: r, resumeAt: null, voice: true });
-      a.play().catch(() => setHold({ note: r, resumeAt: Date.now() + 4000, voice: true }));
+      setHold({ note: r, resumeAt: null, voice: true, label });
+      a.play().catch(() => setHold({ note: r, resumeAt: Date.now() + 4000, voice: true, label }));
     } else {
       const readMs = Math.min(15000, Math.max(4000, 2500 + (r.text?.length ?? 0) * 50));
-      setHold({ note: r, resumeAt: Date.now() + readMs, voice: false });
+      setHold({ note: r, resumeAt: Date.now() + readMs, voice: false, label });
     }
   }
   function clearHold() {
@@ -322,6 +354,29 @@ export function PlayerInner({
     setRefs((rs) => rs.filter((r) => r.id !== id));
   }
 
+  async function addTeacherComment() {
+    if (!discuss?.classId || !commentText.trim()) return;
+    setCommentError("");
+    setSavingComment(true);
+    try {
+      const c = await addComment(discuss.account, discuss.classId, project.id, count, commentText);
+      setComments((all) => [...all, c].sort((a, b) => a.at - b.at));
+      setCommentText("");
+    } catch (e) {
+      setCommentError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSavingComment(false);
+    }
+  }
+  async function removeComment(id: string) {
+    try {
+      await deleteComment(id);
+      setComments((all) => all.filter((c) => c.id !== id));
+    } catch (e) {
+      setCommentError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   // ---- Derived display ----
   const moment = count > 0 ? events[count - 1] : null;
   const lastAi = [...aiIdx].reverse().find((i) => i < count);
@@ -335,6 +390,7 @@ export function PlayerInner({
         if (e.type === "ai") return [{ k: `a${i}`, cls: "ai", t: timeline.times[i] }];
         if (e.type === "reset" && e.reason === "private") return [{ k: `r${i}`, cls: "private", t: timeline.times[i] }];
         if (e.type === "steps" && (e.ui === "paste" || e.ui === "drop") && (e.inserted ?? 0) > 20) return [{ k: `p${i}`, cls: "paste", t: timeline.times[i] }];
+        if (e.type === "steps" && e.ui === "insert") return [{ k: `n${i}`, cls: "insert", t: timeline.times[i] }];
         return [];
       }),
     [events, timeline],
@@ -370,7 +426,7 @@ export function PlayerInner({
                 <div className="paper"><div ref={mountRef} /></div>
                 {hold && (
                   <div className="note-overlay" role="status">
-                    <div className="note-overlay-label">{hold.voice ? "Reflection · voice note playing" : "Reflection"}</div>
+                    <div className="note-overlay-label">{hold.voice ? `${hold.label} · voice note playing` : hold.label}</div>
                     {hold.note.text && <div className="note-overlay-text">{hold.note.text}</div>}
                     <div className="row" style={{ marginTop: 10 }}>
                       <span className="small" style={{ opacity: 0.8 }}>
@@ -394,6 +450,7 @@ export function PlayerInner({
               <div className="scrub">
                 {markers.map((m) => <span key={m.k} className={`marker ${m.cls}`} style={{ left: pct(m.t) }} />)}
                 {refs.map((r) => <span key={r.id} className="marker note" style={{ left: pct(anchorTime(r.at)) }} />)}
+                {comments.map((c) => <span key={c.id} className="marker comment" style={{ left: pct(anchorTime(c.at)) }} title={`Comment from ${c.author_name || "teacher"}`} />)}
                 <input type="range" min={0} max={timeline.total} step="any" value={pos} onChange={(e) => seek(Number(e.target.value))} aria-label="Timeline" />
               </div>
               <div className="row">
@@ -407,13 +464,15 @@ export function PlayerInner({
                 </span>
                 <span className="spacer" />
                 <label className="small row" style={{ gap: 4 }}>
-                  <input type="checkbox" checked={pauseAtNotes} onChange={(e) => setPauseAtNotes(e.target.checked)} /> Stop at reflections
+                  <input type="checkbox" checked={pauseAtNotes} onChange={(e) => setPauseAtNotes(e.target.checked)} /> Stop at {comments.length ? "notes" : "reflections"}
                 </label>
               </div>
               <div className="legend">
                 <span><i style={{ background: "var(--note)" }} />Reflection</span>
                 <span><i style={{ background: "var(--coach)" }} />AI coach</span>
                 <span><i style={{ background: "var(--paste)" }} />Paste</span>
+                {stats.inserts > 0 && <span><i style={{ background: "var(--source)" }} />From reading notes</span>}
+                {comments.length > 0 && <span><i style={{ background: "var(--comment)" }} />Teacher comment</span>}
                 <span><i style={{ background: "var(--muted)" }} />New session</span>
                 {stats.privateGaps > 0 && <span><i style={{ background: "var(--danger)" }} />Private writing</span>}
               </div>
@@ -438,6 +497,45 @@ export function PlayerInner({
                 )}
               </div>
               {micError && <p className="error">{micError}</p>}
+            </section>
+          )}
+
+          {discuss?.canComment && events.length > 0 && (
+            <section>
+              <h2>Comment on this moment</h2>
+              <p className="small muted" style={{ marginTop: 0 }}>
+                Pause where you want to say something about the process. The student sees it at this point in their replay.
+              </p>
+              <textarea rows={3} value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Your comment…" />
+              <div className="row" style={{ marginTop: 6 }}>
+                <button onClick={addTeacherComment} disabled={!commentText.trim() || savingComment || !discuss.classId}>
+                  {savingComment ? "Saving…" : "Pin comment"}
+                </button>
+              </div>
+              {commentError && <p className="error small">{commentError}</p>}
+            </section>
+          )}
+
+          {comments.length > 0 && (
+            <section>
+              <h2>Teacher comments ({comments.length})</h2>
+              <div style={{ display: "grid", gap: 8 }}>
+                {comments.map((c) => (
+                  <div key={c.id} className="note-item comment-item">
+                    <div className="row small">
+                      <button className="ghost small" onClick={() => seek(anchorTime(c.at))}>
+                        ⏵ {c.at > 0 && events[c.at - 1] ? `Session ${sessionOf[c.at - 1]}, ${new Date(events[c.at - 1].t).toLocaleString()}` : "Start"}
+                      </button>
+                      <span className="spacer" />
+                      {discuss?.account.id === c.author && (
+                        <button className="ghost small" onClick={() => removeComment(c.id)} aria-label="Delete comment">✕</button>
+                      )}
+                    </div>
+                    <div className="small muted">{c.author_name || "Teacher"}</div>
+                    <div style={{ whiteSpace: "pre-wrap" }}>{c.text}</div>
+                  </div>
+                ))}
+              </div>
             </section>
           )}
 
@@ -479,6 +577,7 @@ export function PlayerInner({
               <div className="stat"><b>{formatDuration(stats.activeMs)}</b><span>active writing time</span></div>
               <div className="stat"><b>{stats.typedChars.toLocaleString()}</b><span>characters typed</span></div>
               <div className="stat"><b>{stats.pastedChars.toLocaleString()}</b><span>characters pasted ({stats.pastes} pastes)</span></div>
+              {stats.inserts > 0 && <div className="stat"><b>{stats.sourceInserts}</b><span>passages from reading notes</span></div>}
               <div className="stat"><b>{stats.aiExchanges}</b><span>coach exchanges</span></div>
               <div className="stat"><b>{formatDuration(stats.spanMs)}</b><span>first to last edit</span></div>
             </div>

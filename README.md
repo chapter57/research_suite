@@ -1,7 +1,7 @@
 # Research Suite
 
-A writing studio for student research projects, in three parts: **Marginalia** for reading, **Folio** for
-writing, and the replay. It records the writing process, lets students replay it and pin
+A writing studio for student research projects, in three parts with plain names: **Read**, **Write**, and the
+replay. It records the writing process, lets students replay it and pin
 voice or text reflections to key moments, and has an AI writing coach that can be switched on and off. The coach
 helps students think, read, research and revise. It does not write for them.
 
@@ -26,9 +26,15 @@ The first course pack is **ENGL 102: Composition and Critical Reading**, built a
 | AI coach: 5 modes, course-skill focus, on/off toggle, no-copy panel, daily limit | ✅ |
 | Download: MLA paper (Word, PDF), replay video (MP4), project file for Moodle | ✅ |
 | Accounts and cloud saving: sign in, work syncs between computers (Supabase) | ✅ |
-| Marginalia reader: class readings (PDF), highlights in your own words, tags, constellations | ✅ (1.1) |
+| Read: class readings (PDF), highlights in your own words, tags, constellations | ✅ (1.1) |
 | Teachers see students' reading notes | ✅ (1.1) |
-| Instructor dashboard, Moodle (LTI) integration | Planned |
+| Sources panel in Write: a reading note goes into the draft as a quotation, in the student's words, or as a citation, linked back to the note; Works Cited built from what the draft cites | ✅ (1.2) |
+| Outline built from the student's own notes (start from their tags), then put into the draft | ✅ (1.2) |
+| Check sources: flags quotations, numbers and research claims with no citation nearby | ✅ (1.2) |
+| Teacher comments pinned to moments in the replay | ✅ (1.2) |
+| Class dashboard: not started, writing, stalled, turned in, large pastes (numbers only, never drafts) | ✅ (1.2) |
+| Peer review: classmates take notes on a shared draft with the same tools used on readings | ✅ (1.2) |
+| Moodle (LTI) grade passback | Planned |
 
 Work is kept in the student's browser (IndexedDB) and, when signed in, synced to their account in the cloud
 (Supabase; tables and security rules in `supabase/schema.sql`). Students export to submit. An instructor opens a submitted file with **Open a shared recording…** on the home page.

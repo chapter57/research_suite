@@ -156,6 +156,9 @@ export class ReplayEngine {
   }
 }
 
+/** A paste at least this long counts as a large one (for the class dashboard). */
+export const LARGE_PASTE_CHARS = 300;
+
 export interface ProcessStats {
   sessions: number;
   activeMs: number;
@@ -163,12 +166,23 @@ export interface ProcessStats {
   typedChars: number;
   pastedChars: number;
   pastes: number;
+  /** Pastes of LARGE_PASTE_CHARS characters or more. */
+  largePastes: number;
+  largestPaste: number;
+  /** Passages put in from the student's own notes, outline or Works Cited. */
+  insertedChars: number;
+  inserts: number;
+  /** Quotations or paraphrases put in from reading notes. */
+  sourceInserts: number;
   aiExchanges: number;
   privateGaps: number;
 }
 
 export function computeStats(events: RecEvent[]): ProcessStats {
-  const s: ProcessStats = { sessions: 0, activeMs: 0, spanMs: 0, typedChars: 0, pastedChars: 0, pastes: 0, aiExchanges: 0, privateGaps: 0 };
+  const s: ProcessStats = {
+    sessions: 0, activeMs: 0, spanMs: 0, typedChars: 0, pastedChars: 0, pastes: 0, largePastes: 0, largestPaste: 0,
+    insertedChars: 0, inserts: 0, sourceInserts: 0, aiExchanges: 0, privateGaps: 0,
+  };
   for (let i = 0; i < events.length; i++) {
     const e = events[i];
     if (i > 0) {
@@ -183,6 +197,12 @@ export function computeStats(events: RecEvent[]): ProcessStats {
       if (e.ui === "paste" || e.ui === "drop") {
         s.pastes++;
         s.pastedChars += n;
+        if (n >= LARGE_PASTE_CHARS) s.largePastes++;
+        s.largestPaste = Math.max(s.largestPaste, n);
+      } else if (e.ui === "insert") {
+        s.inserts++;
+        s.insertedChars += n;
+        if (e.via === "note") s.sourceInserts++;
       } else s.typedChars += n;
     }
   }

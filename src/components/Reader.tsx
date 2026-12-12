@@ -1,5 +1,5 @@
 "use client";
-// Marginalia, the suite's reader: a class reading (PDF) on the left, the
+// Read, the suite's reader: a class reading (PDF) on the left, the
 // student's highlights and notes on the right. A teacher opens it read-only,
 // to see one student's notes on the reading.
 import Link from "next/link";
@@ -258,7 +258,7 @@ export default function Reader({ classId, readingId, studentId, noteId }: { clas
     <div className="reader-app">
       <header className="topbar reader-bar">
         <Link href={backHref} className="small">←</Link>
-        <span className="app-name">Marginalia</span>
+        <span className="app-name">Read</span>
         <span className="reader-title" title={reading?.title}>{reading?.title ?? "…"}</span>
         {reading && byline(reading) && <span className="muted small">{byline(reading)}</span>}
         <span className="spacer" />

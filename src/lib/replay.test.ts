@@ -82,3 +82,23 @@ test("stats count pastes and AI exchanges", () => {
   assert.equal(s.pastes, 1);
   assert.equal(s.aiExchanges, 1);
 });
+
+test("stats keep pastes, large pastes and insertions from notes apart", () => {
+  const ev = (t: number, inserted: number, extra: Partial<Extract<RecEvent, { type: "steps" }>> = {}): RecEvent => ({ type: "steps", t, steps: [], inserted, ...extra });
+  const s = computeStats([
+    { type: "session", t: 0 },
+    ev(10, 5),
+    ev(20, 40, { ui: "paste" }),
+    ev(30, 450, { ui: "paste" }),
+    ev(40, 120, { ui: "insert", via: "note" }),
+    ev(50, 60, { ui: "insert", via: "outline" }),
+  ]);
+  assert.equal(s.typedChars, 5);
+  assert.equal(s.pastes, 2);
+  assert.equal(s.pastedChars, 490);
+  assert.equal(s.largePastes, 1);
+  assert.equal(s.largestPaste, 450);
+  assert.equal(s.inserts, 2);
+  assert.equal(s.insertedChars, 180);
+  assert.equal(s.sourceInserts, 1);
+});

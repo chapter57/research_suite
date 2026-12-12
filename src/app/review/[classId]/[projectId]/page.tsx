@@ -29,6 +29,7 @@ export default function ReviewPage() {
       events={work.events}
       reflections={work.reflections}
       snapshots={work.snapshots}
+      discuss={account ? { account, classId, canComment: true } : undefined}
       review={{
         backHref: `/class/${classId}`,
         banner: (
